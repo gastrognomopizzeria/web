@@ -113,6 +113,14 @@ let currentSelectedPizza = null;
 let currentQuantity = 1;
 let intentosFallidos = 0; // veces que ha fallado el envío del pedido en esta visita
 
+// Los pedidos a domicilio se apuntan 30 minutos antes de la hora de entrega (tiempo de reparto):
+// la entrega de las 20:00 cuenta en el contador de las 19:30.
+function restarMediaHora(horaStr) {
+    const [h, m] = horaStr.split(':').map(Number);
+    const t = h * 60 + m - 30;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
 updateCartBadge();
 
 if (clientPrefixSelect && clientPhoneInput) {
@@ -716,6 +724,34 @@ if (checkoutForm) {
 
         textoImpresionDirecto += "Gracias por confiar en nosotros!\n";
 
+        // ÚLTIMO PASO ANTES DE GRABAR: reservar las pizzas en el contador de la hora.
+        // Supabase comprueba los límites y suma las pizzas en una sola operación (reservar_pizzas):
+        //  - Siempre: recoger + domicilio + pizzas de este pedido <= máximo clásico.
+        //  - A domicilio, además: domicilio + pizzas de este pedido <= máximo de domicilio.
+        // A domicilio se usa el contador de 30 minutos antes de la hora de entrega.
+        const horaContador = isDomicilio ? restarMediaHora(hora) : hora;
+        let pizzasReservadas = false;
+
+        if (totalPizzas > 0) {
+            const { data: reservaOk, error: errorReserva } = await supabaseClient.rpc('reservar_pizzas', {
+                p_fecha: fecha,
+                p_hora: horaContador,
+                p_es_domicilio: isDomicilio,
+                p_pizzas: totalPizzas
+            });
+
+            if (errorReserva) {
+                // Si no se puede consultar, no bloqueamos el pedido (pero tampoco se suma al contador)
+                console.error("Error al reservar pizzas en el contador:", errorReserva);
+            } else if (!reservaOk) {
+                alert("Error al grabar pedido: no hay disponibilidad a la hora seleccionada. Prueba la siguiente hora disponible o llama al 624 837 414.");
+                await actualizarHorasDisponibles();
+                return;
+            } else {
+                pizzasReservadas = true;
+            }
+        }
+
         const { data: pedidoIdNuevo, error } = await supabaseClient.rpc('crear_pedido', {
             p_nombre: name,
             p_telefono: phone,
@@ -728,6 +764,17 @@ if (checkoutForm) {
 
         if (error || !pedidoIdNuevo) {
             console.error("Error al enviar pedido:", error);
+
+            // El pedido no se ha grabado: devolvemos las pizzas al contador
+            if (pizzasReservadas) {
+                const { error: errorLiberar } = await supabaseClient.rpc('liberar_pizzas', {
+                    p_fecha: fecha,
+                    p_hora: horaContador,
+                    p_es_domicilio: isDomicilio,
+                    p_pizzas: totalPizzas
+                });
+                if (errorLiberar) console.error("No se pudieron liberar las pizzas reservadas:", errorLiberar);
+            }
 
             intentosFallidos++;
 
