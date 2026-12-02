@@ -5,333 +5,674 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Control - Gastrognomo Pizzeria</title>
     <style>
-        :root {
-            --burgundy: #590404;
-            --cream: #EFD9C7;
-            --green: #2ecc71;
-            --red: #e74c3c;
-            --gray: #706461;
-        }
-        body {
-            font-family: 'Montserrat', sans-serif;
-            background: #f4f6f8;
-            color: #171111;
-            padding: 20px;
-            margin: 0;
-        }
-        header {
-            text-align: center;
-            margin-bottom: 25px;
-        }
-        h1 {
-            color: var(--burgundy);
-            font-size: 28px;
-            margin-bottom: 5px;
-        }
-        .date-selector {
-            text-align: center;
-            margin-bottom: 20px;
-        }
-        input[type="date"] {
-            padding: 10px 15px;
-            font-size: 16px;
-            border-radius: 8px;
-            border: 1px solid #ccc;
-            font-family: inherit;
-        }
-        .day-actions {
-            text-align: center;
-            margin-bottom: 25px;
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-        .btn-action {
-            padding: 10px 18px;
-            font-size: 14px;
-            font-weight: bold;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            color: white;
-            transition: opacity 0.2s;
-        }
-        .btn-action:hover {
-            opacity: 0.9;
-        }
-        .btn-activar-todas {
-            background-color: var(--green);
-        }
-        .btn-desactivar-todas {
-            background-color: var(--red);
-        }
-        .grid-container {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 30px;
-            max-width: 1000px;
-            margin: 0 auto;
-        }
-        .column {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-        }
-        .column h2 {
-            font-size: 20px;
-            color: var(--burgundy);
-            border-bottom: 2px solid var(--cream);
-            padding-bottom: 10px;
-            margin-top: 0;
-            text-align: center;
-        }
-        .slots-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-            gap: 10px;
-            margin-top: 15px;
-        }
-        .slot-btn {
-            padding: 12px 5px;
-            font-size: 15px;
-            font-weight: bold;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            color: white;
-            transition: transform 0.1s, opacity 0.2s;
-        }
-        .slot-btn:active {
-            transform: scale(0.95);
-        }
-        .slot-available {
-            background-color: var(--green);
-        }
-        .slot-blocked {
-            background-color: var(--red);
-            opacity: 0.85;
-        }
-        .legend {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            margin-bottom: 20px;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .legend-dot {
-            width: 16px;
-            height: 16px;
-            border-radius: 50%;
-        }
+        :root { --burgundy:#590404; --cream:#EFD9C7; --green:#2ecc71; --red:#e74c3c; --gray:#706461; }
+        * { box-sizing:border-box; }
+        body { font-family:'Montserrat',sans-serif; background:#f4f6f8; color:#171111; padding:12px; margin:0; }
+        h1 { color:var(--burgundy); font-size:20px; margin:0 0 8px; text-align:center; }
+        input[type="date"] { padding:8px 10px; font-size:15px; border-radius:8px; border:1px solid #ccc; font-family:inherit; width:100%; }
+        .date-selector { margin-bottom:8px; }
+        .date-selector label { display:block; font-size:13px; margin-bottom:4px; }
 
-        /* Capa de bloqueo inicial oculta hasta verificar PIN */
-        #panelContenido {
-            display: none;
+        .day-actions { display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+        .btn-action { padding:11px 10px; font-size:13px; font-weight:bold; border:none; border-radius:8px; cursor:pointer; color:white; transition:opacity .2s; }
+        .btn-action:hover { opacity:.9; }
+        .btn-activar-todas { background:var(--green); }
+        .btn-desactivar-todas { background:var(--red); }
+        .btn-limpiar { background:var(--gray); }
+
+        .legend { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; font-size:12px; font-weight:600; }
+        .legend-item { display:flex; align-items:center; gap:8px; }
+        .legend-dot { width:14px; height:14px; border-radius:50%; flex-shrink:0; }
+
+        .column { background:white; padding:10px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,.08); }
+        .column h2 { font-size:15px; color:var(--burgundy); border-bottom:2px solid var(--cream); padding-bottom:6px; margin:0 0 8px; text-align:center; }
+
+        /* Domicilio: una sola columna vertical */
+        .slots-grid { display:flex; flex-direction:column; gap:6px; }
+        .slot-btn { padding:14px 4px; font-size:16px; font-weight:bold; border:none; border-radius:8px; cursor:pointer; color:white; transition:transform .1s,opacity .2s; touch-action:manipulation; }
+        .slot-btn:active { transform:scale(.96); }
+        .slot-available { background:var(--green); }
+        .slot-blocked { background:var(--red); opacity:.85; }
+
+        #panelContenido { display:none; }
+        .layout { display:grid; grid-template-columns:1fr; gap:12px; }
+        .panel-izq, .panel-der { min-width:0; }
+
+        /* Contadores */
+        .tally-hint { text-align:center; font-size:12px; color:var(--gray); margin:0 0 8px; }
+        .acciones-pie { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; margin-top:10px; }
+        .max-global { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--gray); }
+        .max-global select { padding:10px 8px; font-size:16px; font-weight:bold; font-family:inherit; border:1.5px solid #ccc; border-radius:8px; background:#fff; color:var(--burgundy); }
+        .btn-max { background:var(--burgundy); }
+        .contadores-scroll { overflow-x:auto; }
+        .contadores { display:grid; grid-auto-flow:column; grid-template-rows:repeat(4,auto); grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; min-width:920px; }
+        .contador-vacio { visibility:hidden; }
+        .contador { position:relative; border:2px solid var(--cream); border-radius:12px; padding:6px 5px 8px; background:#fff; display:flex; flex-direction:column; gap:5px; user-select:none; -webkit-user-select:none; }
+        .contador.dom-completo { background:#d9d2cf; border-color:#9b8f8b; }
+        .contador.completo { border-color:var(--red); background:#fdecea; }
+        .c-hora { text-align:center; font-size:26px; font-weight:800; color:var(--burgundy); cursor:pointer; padding:2px 0; touch-action:manipulation; }
+        .contador.cerrada { background:#c9c1be; border-color:#6b5f5c; }
+        .contador.cerrada > * { opacity:.45; }
+        .contador.cerrada .c-hora { text-decoration:line-through; text-decoration-thickness:3px; }
+        .contador.cerrada::after { content:''; position:absolute; inset:0; border-radius:10px; pointer-events:none;
+            background:
+              linear-gradient(to top right, transparent calc(50% - 2px), var(--burgundy) calc(50% - 2px), var(--burgundy) calc(50% + 2px), transparent calc(50% + 2px)),
+              linear-gradient(to bottom right, transparent calc(50% - 2px), var(--burgundy) calc(50% - 2px), var(--burgundy) calc(50% + 2px), transparent calc(50% + 2px)); }
+
+        .c-fila { position:relative; display:flex; flex-direction:column; gap:1px; }
+        .c-fila.linea-cerrada > * { opacity:.4; }
+        .c-fila.linea-cerrada::after { content:''; position:absolute; left:-3px; right:-3px; top:60%; border-top:4px solid var(--burgundy); border-radius:2px; pointer-events:none; }
+        .hueco { display:flex; flex-direction:column; justify-content:center; gap:8px; padding:4px; min-width:0; }
+        .hueco h1 { margin:0; font-size:20px; }
+        .hueco .date-selector { margin:0; }
+        .c-cap { font-size:9px; font-weight:700; letter-spacing:.6px; color:#a79c99; text-transform:uppercase; text-align:center; }
+        .c-main { display:flex; align-items:center; justify-content:space-between; gap:2px; padding:0 6px; }
+        .c-btn { width:48px; height:46px; font-size:28px; line-height:1; font-weight:bold; border:none; border-radius:12px; color:white; cursor:pointer; touch-action:manipulation; }
+        .c-btn:active { transform:scale(.94); }
+        .c-menos { background:var(--gray); }
+        .c-mas { background:var(--burgundy); }
+        .c-mas.dom { background:#a0501c; }
+        .c-btn:disabled { opacity:.3; cursor:not-allowed; }
+        .c-num { cursor:pointer; touch-action:manipulation; flex:1; font-size:36px; line-height:1; font-weight:800; text-align:center; }
+
+        .c-pie { display:flex; align-items:center; justify-content:space-between; gap:4px; margin-top:auto; padding-top:5px; }
+        .c-limite { display:flex; align-items:center; gap:2px; }
+        .l-val { display:flex; flex-direction:column; align-items:center; line-height:1; min-width:24px; }
+        .l-val small { font-size:8px; font-weight:600; color:#a79c99; text-transform:uppercase; letter-spacing:.3px; }
+        .l-btn { width:26px; height:26px; font-size:16px; line-height:1; font-weight:bold; border:1.5px solid #d3c8c4; border-radius:7px; background:#faf7f5; color:var(--gray); padding:0; cursor:pointer; touch-action:manipulation; }
+        .l-btn:active { transform:scale(.94); }
+        .l-btn:disabled { opacity:.3; cursor:not-allowed; }
+        .l-num { font-size:14px; font-weight:700; text-align:center; color:var(--gray); line-height:1.1; }
+
+        /* Tablet apaisada: controles a la izquierda, contadores a la derecha */
+        @media (min-width:800px) and (orientation:landscape) {
+            body { padding:8px; height:100vh; overflow:hidden; }
+            #panelContenido { height:100%; }
+            .layout { grid-template-columns:minmax(0,1fr); height:100%; gap:10px; }
+            .panel-izq, .panel-der { overflow-y:auto; min-height:0; }
+            .panel-der .column { min-height:100%; }
+            .slot-btn { padding:10px 2px; font-size:15px; }
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
-    <!-- Contenido del panel (oculto por defecto) -->
-    <div id="panelContenido">
-        <header>
-            <h1>🍕 Gestión de Horarios - Gastrognomo</h1>
-            <p>Por defecto las horas están cerradas. Haz clic para abrirlas o usa los botones del día</p>
-        </header>
+<div id="panelContenido">
+  <div class="layout">
+
+    <!-- Controles del día: se colocan por JS en los huecos de las 19:00 (fecha) y 19:15 (abrir/cerrar todo) -->
+    <div id="controlesDia" style="display:none;">
+        <h1>🍕 Gastrognomo</h1>
 
         <div class="date-selector">
-            <label for="selectDate"><strong>Fecha seleccionada: </strong></label>
+            <label for="selectDate"><strong>Fecha:</strong></label>
             <input type="date" id="selectDate">
         </div>
 
         <div class="day-actions">
-            <button type="button" id="btnActivarTodo" class="btn-action btn-activar-todas">🟢 Activar todas las franjas del día</button>
-            <button type="button" id="btnDesactivarTodo" class="btn-action btn-desactivar-todas">🔴 Desactivar todas las franjas del día</button>
+            <button type="button" id="btnActivarTodo" class="btn-action btn-activar-todas">🟢 Abrir todo el día</button>
+            <button type="button" id="btnDesactivarTodo" class="btn-action btn-desactivar-todas">🔴 Cerrar todo el día</button>
         </div>
+    </div>
 
-        <div class="legend">
-            <div class="legend-item"><div class="legend-dot" style="background: var(--green);"></div> Disponible (Abierto)</div>
-            <div class="legend-item"><div class="legend-dot" style="background: var(--red);"></div> Cerrado / Bloqueado</div>
-        </div>
-
-        <div class="grid-container">
-            <div class="column">
-                <h2>🛍️ Recoger en Local (cada 15 min)</h2>
-                <div id="slotsRecoger" class="slots-grid"></div>
-            </div>
-
-            <div class="column">
-                <h2>🛵 Domicilio (cada 30 min)</h2>
-                <div id="slotsDomicilio" class="slots-grid"></div>
+    <!-- DERECHA: contadores. Pulsar la hora = cerrar recoger + domicilio / reabrir solo recoger -->
+    <div class="panel-der">
+        <div class="column">
+            <h2>🍕 Contador de pizzas</h2>
+            <p class="tally-hint">
+                Pulsa la hora para tachar el cuadro y cerrar recoger y domicilio; al volver a pulsarla solo se quita la cruz.<br>
+                Para abrir o cerrar cada línea, pulsa el número central de su contador.<br>
+                Cada hora tiene contador de recoger y, además, de domicilio: se apunta 30 min antes de la entrega (la entrega de las 20:00 va en la tarjeta de las 19:30).<br>
+                «máx» limita la suma de ambos · «dom» limita solo el de domicilio.
+            </p>
+            <div class="contadores-scroll"><div class="contadores" id="contadores"></div></div>
+            <div class="acciones-pie">
+                <button type="button" id="btnLimpiarTabla" class="btn-action btn-limpiar">🧹 Reiniciar contadores</button>
+                <div class="max-global">
+                    <span>Poner todos los máximos a</span>
+                    <select id="selectMaxGlobal" aria-label="Máximo de pizzas para todas las horas"></select>
+                    <button type="button" id="btnMaxGlobal" class="btn-action btn-max">Aplicar</button>
+                </div>
+                <div class="max-global">
+                    <span>Poner todos los máximos a domicilio a</span>
+                    <select id="selectMaxDomGlobal" aria-label="Máximo de pizzas a domicilio para todas las horas"></select>
+                    <button type="button" id="btnMaxDomGlobal" class="btn-action btn-max">Aplicar</button>
+                </div>
             </div>
         </div>
     </div>
 
-    <script>
-        // ==========================================
-        // 🔐 CONFIGURACIÓN DEL PIN DE ACCESO
-        // ==========================================
-        const PIN_CORRECTO = "20267"; // <--- CAMBIA ESTE NÚMERO POR EL TUYO
+  </div>
+</div>
 
-        function verificarAcceso() {
-            const pinIngresado = prompt("Introduce el PIN de acceso para el panel de Gastrognomo:");
+<script>
+    const PIN_CORRECTO = "20267"; // <--- CAMBIA ESTE NÚMERO POR EL TUYO
 
-            if (pinIngresado === PIN_CORRECTO) {
-                // Si es correcto, mostramos el panel
-                document.getElementById('panelContenido').style.display = 'block';
-                iniciarPanel();
-            } else {
-                alert("PIN incorrecto. Acceso denegado.");
-                // Recarga la página para volver a pedirlo o dejar la pantalla en blanco
-                location.reload();
+    function verificarAcceso() {
+        const pinIngresado = prompt("Introduce el PIN de acceso para el panel de Gastrognomo:");
+        if (pinIngresado === PIN_CORRECTO) {
+            document.getElementById('panelContenido').style.display = 'block';
+            iniciarPanel();
+        } else {
+            alert("PIN incorrecto. Acceso denegado.");
+            location.reload();
+        }
+    }
+
+    function iniciarPanel() {
+        const SUPABASE_URL = 'https://refrscscreylowmocfcx.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_XiXjP4gjaQUXf84U6-5QZw_Dw-YhdSu';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const dateInput = document.getElementById('selectDate');
+        const hoy = new Date();
+        dateInput.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+
+        const horaFin = 23 * 60 + 30;
+        function generarFranjas(inicio, intervalo) {
+            const f = [];
+            for (let m = inicio; m <= horaFin; m += intervalo) {
+                f.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+            }
+            return f;
+        }
+        const franjasRecoger = generarFranjas(19 * 60 + 30, 15);
+        const franjasDomicilio = generarFranjas(20 * 60, 30); // horas de ENTREGA a domicilio
+
+        // El domicilio se apunta 30 minutos antes de la entrega (reparto): la entrega de las 20:00
+        // se cuenta en el contador de las 19:30. Cada tarjeta de hora H lleva el contador de
+        // domicilio de las entregas de H+30.
+        function sumarMinutos(hora, min) {
+            const [h, m] = hora.split(':').map(Number);
+            const t = h * 60 + m + min;
+            return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+        }
+        const horasConDom = franjasDomicilio.map(h => sumarMinutos(h, -30)); // 19:30 ... 23:00
+
+        // Estado actual del día (abiertas) leído de Supabase
+        let abiertosRecoger = new Set();
+        let abiertosDomicilio = new Set();
+
+        // ---------- CONTADORES ----------
+        const LIMITE_POR_DEFECTO = 10;      // máximo "clásico": suma de recoger + domicilio
+        const LIMITE_DOM_POR_DEFECTO = 8;   // máximo solo de domicilio
+        const contenedor = document.getElementById('contadores');
+        const tarjetas = {}; // hora -> elemento
+        let datos = {};      // hora -> { n (recoger), nd (domicilio), max, maxd }
+        let operacionesEnCurso = 0; // cambios del panel pendientes de confirmar en Supabase
+        let ultimaAccion = 0;       // última pulsación (para no refrescar encima de un cambio recién hecho)
+        document.addEventListener('pointerdown', () => { ultimaAccion = Date.now(); });
+
+        const tieneDom = h => horasConDom.includes(h);
+        const claveStorage = () => `gastrognomo_contadores_${dateInput.value}`;
+
+        function dato(hora) {
+            if (!datos[hora]) datos[hora] = {};
+            const d = datos[hora];
+            if (typeof d.n !== 'number') d.n = 0;
+            if (typeof d.nd !== 'number') d.nd = 0;
+            if (typeof d.cruz !== 'boolean') d.cruz = false; // cruz del cuadro (solo local)
+            if (typeof d.max !== 'number') d.max = LIMITE_POR_DEFECTO;
+            if (typeof d.maxd !== 'number') d.maxd = LIMITE_DOM_POR_DEFECTO;
+            return d;
+        }
+
+        function cargarContadores() {
+            try {
+                datos = JSON.parse(localStorage.getItem(claveStorage())) || {};
+            } catch (e) { datos = {}; }
+        }
+        // sync: undefined = solo local · "HH:MM" = sube esa hora a Supabase · true = sube todas las horas
+        function guardarContadores(sync) {
+            try { localStorage.setItem(claveStorage(), JSON.stringify(datos)); } catch (e) {}
+            if (sync === true) subirMaximos(franjasRecoger);
+            else if (sync) subirMaximos([sync]);
+        }
+
+        // Sube SOLO los máximos (no toca las pizzas, que también las suma la web de pedidos)
+        async function subirMaximos(horas) {
+            const fecha = dateInput.value;
+            const filas = horas.map(h => ({ fecha, hora: h, maximo: dato(h).max, maximo_dom: dato(h).maxd }));
+            operacionesEnCurso++;
+            const { error } = await supabaseClient.from('contadores_horas').upsert(filas, { onConflict: 'fecha,hora' });
+            operacionesEnCurso--;
+            if (error) console.error('Error al sincronizar máximos:', error);
+        }
+
+        // Sube filas completas (solo para horas con datos locales que aún no existen en Supabase)
+        async function subirFilasCompletas(horas) {
+            const fecha = dateInput.value;
+            const filas = horas.map(h => {
+                const d = dato(h);
+                return { fecha, hora: h, pizzas: d.n, pizzas_dom: d.nd, maximo: d.max, maximo_dom: d.maxd };
+            });
+            const { error } = await supabaseClient.from('contadores_horas').upsert(filas, { onConflict: 'fecha,hora' });
+            if (error) console.error('Error al sincronizar contadores:', error);
+        }
+
+        // Suma o resta pizzas de forma atómica en Supabase (así no pisa lo que sume la web a la vez)
+        async function ajustarContador(hora, campo, delta) {
+            const fecha = dateInput.value;
+            operacionesEnCurso++;
+            const { data, error } = await supabaseClient.rpc('ajustar_contador', {
+                p_fecha: fecha, p_hora: hora, p_campo: campo, p_delta: delta
+            });
+            operacionesEnCurso--;
+            if (error) { console.error('Error al ajustar contador:', error); return; }
+            if (data && fecha === dateInput.value) {
+                const d = dato(hora);
+                d.n = data.pizzas;
+                d.nd = data.pizzas_dom;
+                guardarContadores();
+                pintarTarjeta(hora);
             }
         }
 
-        function iniciarPanel() {
-            // CONFIGURACIÓN DE SUPABASE
-            const SUPABASE_URL = 'https://refrscscreylowmocfcx.supabase.co';
-            const SUPABASE_ANON_KEY = 'sb_publishable_XiXjP4gjaQUXf84U6-5QZw_Dw-YhdSu';
-            
-            const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        async function reiniciarContadoresRemotos() {
+            operacionesEnCurso++;
+            const { error } = await supabaseClient.from('contadores_horas')
+                .update({ pizzas: 0, pizzas_dom: 0 }).eq('fecha', dateInput.value);
+            operacionesEnCurso--;
+            if (error) console.error('Error al reiniciar contadores:', error);
+        }
 
-            const dateInput = document.getElementById('selectDate');
-            const today = new Date().toISOString().split('T')[0];
-            dateInput.value = today;
+        // Lee de Supabase los contadores del día (incluye lo que han sumado los pedidos de la web)
+        async function cargarContadoresRemotos() {
+            if (operacionesEnCurso > 0) return;
+            const fecha = dateInput.value;
+            const { data, error } = await supabaseClient.from('contadores_horas').select('*').eq('fecha', fecha);
+            if (error) { console.error('Error al leer contadores:', error); return; }
+            if (fecha !== dateInput.value || operacionesEnCurso > 0) return; // cambió mientras se leía
+            const remotas = new Set();
+            (data || []).forEach(r => {
+                if (!franjasRecoger.includes(r.hora)) return;
+                const d = dato(r.hora);
+                const totalAntes = d.n + d.nd;
+                d.n = r.pizzas;
+                d.nd = r.pizzas_dom ?? 0;
+                d.max = r.maximo;
+                d.maxd = r.maximo_dom ?? LIMITE_DOM_POR_DEFECTO;
+                // Un pedido de la web ha llenado la hora: cruz en el cuadro, igual que al llegar al tope en el panel
+                if (totalAntes < d.max && d.n + d.nd >= d.max) d.cruz = true;
+                remotas.add(r.hora);
+            });
+            // Horas con datos locales que aún no existen en Supabase: se suben
+            const pendientes = franjasRecoger.filter(h => !remotas.has(h) && datos[h] && (
+                dato(h).n > 0 || dato(h).nd > 0 ||
+                dato(h).max !== LIMITE_POR_DEFECTO || dato(h).maxd !== LIMITE_DOM_POR_DEFECTO));
+            if (pendientes.length) subirFilasCompletas(pendientes);
+            guardarContadores();
+            pintarContadores();
+        }
 
-            const horaFin = 23 * 60 + 30;
+        function pintarTarjeta(hora) {
+            const d = dato(hora);
+            const el = tarjetas[hora];
+            const dom = tieneDom(hora);
+            const total = d.n + d.nd; // el máximo clásico cuenta la suma de ambos contadores
 
-            function generarFranjas(inicioMinutos, minutosIntervalo) {
-                let franjas = [];
-                for (let m = inicioMinutos; m <= horaFin; m += minutosIntervalo) {
-                    let horas = Math.floor(m / 60);
-                    let mins = m % 60;
-                    let horaStr = `${horas.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`;
-                    franjas.push(horaStr);
-                }
-                return franjas;
+            el.querySelector('.rec-num').textContent = d.n;
+            el.querySelector('.rec-menos').disabled = d.n <= 0;
+            el.querySelector('.rec-mas').disabled = total >= d.max;
+
+            el.querySelector('.max-num').textContent = d.max;
+            el.querySelector('.max-menos').disabled = d.max <= 0;
+            el.querySelector('.max-mas').disabled = d.max >= 99;
+
+            el.classList.toggle('completo', total >= d.max);
+            el.classList.toggle('cerrada', d.cruz);
+            // Tachón horizontal = esa franja está cerrada en Supabase
+            el.querySelector('.fila-rec').classList.toggle('linea-cerrada', !abiertosRecoger.has(hora));
+            if (dom) el.querySelector('.fila-dom').classList.toggle('linea-cerrada', !abiertosDomicilio.has(sumarMinutos(hora, 30)));
+
+            if (dom) {
+                el.querySelector('.dom-num').textContent = d.nd;
+                el.querySelector('.dom-menos').disabled = d.nd <= 0;
+                el.querySelector('.dom-mas').disabled = d.nd >= d.maxd || total >= d.max;
+
+                el.querySelector('.maxd-num').textContent = d.maxd;
+                el.querySelector('.maxd-menos').disabled = d.maxd <= 0;
+                el.querySelector('.maxd-mas').disabled = d.maxd >= 99;
+
+                el.classList.toggle('dom-completo', d.nd >= d.maxd);
             }
+        }
+        function pintarContadores() {
+            franjasRecoger.forEach(pintarTarjeta);
+        }
 
-            const franjasRecoger = generarFranjas(19 * 60 + 30, 15);
-            const franjasDomicilio = generarFranjas(20 * 60, 30);
+        // Tope clásico alcanzado: cruz en el cuadro y cierre de recoger + domicilio
+        function cerrarCompleta(hora) {
+            dato(hora).cruz = true;
+            guardarContadores();
+            pintarTarjeta(hora);
+            cerrarHora(hora);
+        }
 
-            async function cargarHorariosAbiertos() {
-                const fecha = dateInput.value;
-                
-                const { data, error } = await supabaseClient
-                    .from('horarios_bloqueados')
-                    .select('*')
-                    .eq('fecha', fecha);
+        // Rejilla: columnas de 4 filas, cada una empieza en su hora en punto (19:00 ... 23:45).
+        // Las horas que no existen (19:00, 19:15, 23:45) quedan como huecos.
+        const horasRejilla = [];
+        for (let m = 19 * 60; m <= 23 * 60 + 45; m += 15) {
+            horasRejilla.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+        }
 
-                if (error) {
-                    console.error('Error al cargar horarios:', error);
-                    return [];
-                }
-                return data || [];
-            }
+        function htmlLimite(clase, etiqueta, defecto) {
+            return `
+                <div class="c-limite">
+                    <button type="button" class="l-btn ${clase}-menos" aria-label="Bajar máximo ${etiqueta}">−</button>
+                    <div class="l-val"><small>${etiqueta}</small><span class="l-num ${clase}-num">${defecto}</span></div>
+                    <button type="button" class="l-btn ${clase}-mas" aria-label="Subir máximo ${etiqueta}">+</button>
+                </div>`;
+        }
 
-            async function renderizarCuadricula() {
-                const fecha = dateInput.value;
-                const abiertos = await cargarHorariosAbiertos();
-
-                // Renderizar Recoger
-                const containerRecoger = document.getElementById('slotsRecoger');
-                containerRecoger.innerHTML = '';
-                franjasRecoger.forEach(hora => {
-                    const estaDisponible = abiertos.some(b => b.hora === hora && b.tipo === 'recoger');
-                    
-                    const btn = document.createElement('button');
-                    btn.className = `slot-btn ${estaDisponible ? 'slot-available' : 'slot-blocked'}`;
-                    btn.textContent = hora;
-                    btn.onclick = () => alternarEstado(fecha, hora, 'recoger', estaDisponible);
-                    containerRecoger.appendChild(btn);
-                });
-
-                // Renderizar Domicilio
-                const containerDomicilio = document.getElementById('slotsDomicilio');
-                containerDomicilio.innerHTML = '';
-                franjasDomicilio.forEach(hora => {
-                    const estaDisponible = abiertos.some(b => b.hora === hora && b.tipo === 'domicilio');
-                    
-                    const btn = document.createElement('button');
-                    btn.className = `slot-btn ${estaDisponible ? 'slot-available' : 'slot-blocked'}`;
-                    btn.textContent = hora;
-                    btn.onclick = () => alternarEstado(fecha, hora, 'domicilio', estaDisponible);
-                    containerDomicilio.appendChild(btn);
-                });
-            }
-
-            async function alternarEstado(fecha, hora, tipo, estaDisponible) {
-                if (estaDisponible) {
-                    await supabaseClient
-                        .from('horarios_bloqueados')
-                        .delete()
-                        .eq('fecha', fecha)
-                        .eq('hora', hora)
-                        .eq('tipo', tipo);
+        horasRejilla.forEach(hora => {
+            if (!franjasRecoger.includes(hora)) {
+                const hueco = document.createElement('div');
+                if (hora === '19:00') {          // fecha
+                    hueco.className = 'hueco';
+                    hueco.appendChild(document.querySelector('#controlesDia h1'));
+                    hueco.appendChild(document.querySelector('#controlesDia .date-selector'));
+                } else if (hora === '19:15') {   // abrir / cerrar todo el día
+                    hueco.className = 'hueco';
+                    hueco.appendChild(document.querySelector('#controlesDia .day-actions'));
                 } else {
-                    await supabaseClient
-                        .from('horarios_bloqueados')
-                        .insert([{ fecha, hora, tipo }]);
+                    hueco.className = 'contador-vacio';
                 }
-                renderizarCuadricula();
+                contenedor.appendChild(hueco);
+                return;
+            }
+            const dom = tieneDom(hora);
+            const el = document.createElement('div');
+            el.className = 'contador';
+            el.innerHTML = `
+                <div class="c-hora">${hora}</div>
+                <div class="c-fila fila-rec">
+                    <div class="c-cap">Recoger</div>
+                    <div class="c-main">
+                        <button type="button" class="c-btn c-menos rec-menos" aria-label="Quitar pizza para recoger">−</button>
+                        <span class="c-num rec-num">0</span>
+                        <button type="button" class="c-btn c-mas rec-mas" aria-label="Añadir pizza para recoger">+</button>
+                    </div>
+                </div>
+                ${dom ? `
+                <div class="c-fila fila-dom">
+                    <div class="c-cap">Domicilio · ${sumarMinutos(hora, 30)}</div>
+                    <div class="c-main">
+                        <button type="button" class="c-btn c-menos dom-menos" aria-label="Quitar pizza a domicilio">−</button>
+                        <span class="c-num dom-num">0</span>
+                        <button type="button" class="c-btn c-mas dom dom-mas" aria-label="Añadir pizza a domicilio">+</button>
+                    </div>
+                </div>` : ''}
+                <div class="c-pie">
+                    ${htmlLimite('max', 'máx', LIMITE_POR_DEFECTO)}
+                    ${dom ? htmlLimite('maxd', 'dom', LIMITE_DOM_POR_DEFECTO) : ''}
+                </div>
+            `;
+            tarjetas[hora] = el;
+
+            el.querySelector('.c-hora').addEventListener('click', () => alternarCruz(hora));
+            el.querySelector('.rec-num').addEventListener('click', () => alternarRecoger(hora));
+            if (dom) el.querySelector('.dom-num').addEventListener('click', () => alternarDomicilioHora(hora));
+
+            // --- Recoger ---
+            el.querySelector('.rec-menos').addEventListener('click', () => {
+                const d = dato(hora);
+                if (d.n > 0) { d.n--; guardarContadores(); pintarTarjeta(hora); ajustarContador(hora, 'pizzas', -1); }
+            });
+            el.querySelector('.rec-mas').addEventListener('click', () => {
+                const d = dato(hora);
+                if (d.n + d.nd < d.max) {
+                    d.n++;
+                    guardarContadores();
+                    pintarTarjeta(hora);
+                    ajustarContador(hora, 'pizzas', 1);
+                    // Tope clásico alcanzado: se cierra la hora entera (recoger + domicilio)
+                    if (d.n + d.nd >= d.max) cerrarCompleta(hora);
+                }
+            });
+
+            // --- Máximo clásico (suma de ambos contadores) ---
+            el.querySelector('.max-menos').addEventListener('click', () => {
+                const d = dato(hora);
+                if (d.max > 0) { d.max--; guardarContadores(hora); pintarTarjeta(hora); }
+            });
+            el.querySelector('.max-mas').addEventListener('click', () => {
+                const d = dato(hora);
+                if (d.max < 99) { d.max++; guardarContadores(hora); pintarTarjeta(hora); }
+            });
+
+            if (dom) {
+                // --- Domicilio ---
+                el.querySelector('.dom-menos').addEventListener('click', () => {
+                    const d = dato(hora);
+                    if (d.nd > 0) { d.nd--; guardarContadores(); pintarTarjeta(hora); ajustarContador(hora, 'pizzas_dom', -1); }
+                });
+                el.querySelector('.dom-mas').addEventListener('click', () => {
+                    const d = dato(hora);
+                    if (d.nd < d.maxd && d.n + d.nd < d.max) {
+                        d.nd++;
+                        guardarContadores();
+                        pintarTarjeta(hora);
+                        ajustarContador(hora, 'pizzas_dom', 1);
+                        if (d.n + d.nd >= d.max) cerrarCompleta(hora);   // tope clásico: se cierra todo
+                        else if (d.nd >= d.maxd) cerrarDomicilio(hora);  // tope de domicilio: solo se cierra domicilio
+                    }
+                });
+
+                // --- Máximo de domicilio (solo su propio contador) ---
+                el.querySelector('.maxd-menos').addEventListener('click', () => {
+                    const d = dato(hora);
+                    if (d.maxd > 0) { d.maxd--; guardarContadores(hora); pintarTarjeta(hora); }
+                });
+                el.querySelector('.maxd-mas').addEventListener('click', () => {
+                    const d = dato(hora);
+                    if (d.maxd < 99) { d.maxd++; guardarContadores(hora); pintarTarjeta(hora); }
+                });
             }
 
-            document.getElementById('btnActivarTodo').addEventListener('click', async () => {
-                const fecha = dateInput.value;
-                if (!confirm(`¿Activar (abrir) todas las franjas para el día ${fecha}?`)) return;
+            contenedor.appendChild(el);
+        });
 
-                let registrosAInsertar = [];
-                franjasRecoger.forEach(hora => {
-                    registrosAInsertar.push({ fecha: fecha, tipo: 'recoger', hora: hora });
-                });
-                franjasDomicilio.forEach(hora => {
-                    registrosAInsertar.push({ fecha: fecha, tipo: 'domicilio', hora: hora });
-                });
-
-                await supabaseClient.from('horarios_bloqueados').delete().eq('fecha', fecha);
-
-                const { error } = await supabaseClient
-                    .from('horarios_bloqueados')
-                    .insert(registrosAInsertar);
-
-                if (error) {
-                    alert("Error al activar las franjas.");
-                    return;
-                }
-                renderizarCuadricula();
+        document.getElementById('btnLimpiarTabla').addEventListener('click', () => {
+            if (!confirm('¿Poner a 0 todos los contadores (recoger y domicilio)? (No cambia los límites ni las horas abiertas/cerradas)')) return;
+            franjasRecoger.forEach(hora => {
+                const d = dato(hora);
+                d.n = 0;
+                d.nd = 0;
             });
+            guardarContadores();
+            reiniciarContadoresRemotos();
+            pintarContadores();
+        });
 
-            document.getElementById('btnDesactivarTodo').addEventListener('click', async () => {
-                const fecha = dateInput.value;
-                if (!confirm(`¿Desactivar (cerrar) todas las franjas para el día ${fecha}?`)) return;
+        // Máximo clásico para todas las horas (6-15)
+        const selectMaxGlobal = document.getElementById('selectMaxGlobal');
+        for (let v = 6; v <= 15; v++) {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = v;
+            if (v === LIMITE_POR_DEFECTO) o.selected = true;
+            selectMaxGlobal.appendChild(o);
+        }
+        document.getElementById('btnMaxGlobal').addEventListener('click', () => {
+            const v = parseInt(selectMaxGlobal.value, 10);
+            if (!confirm(`¿Poner el máximo de todas las horas a ${v} pizzas?`)) return;
+            franjasRecoger.forEach(hora => { dato(hora).max = v; });
+            guardarContadores(true);
+            pintarContadores();
+        });
 
-                const { error } = await supabaseClient
-                    .from('horarios_bloqueados')
-                    .delete()
-                    .eq('fecha', fecha);
+        // Máximo de domicilio para todas las horas con domicilio (1-15)
+        const selectMaxDomGlobal = document.getElementById('selectMaxDomGlobal');
+        for (let v = 1; v <= 15; v++) {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = v;
+            if (v === LIMITE_DOM_POR_DEFECTO) o.selected = true;
+            selectMaxDomGlobal.appendChild(o);
+        }
+        document.getElementById('btnMaxDomGlobal').addEventListener('click', () => {
+            const v = parseInt(selectMaxDomGlobal.value, 10);
+            if (!confirm(`¿Poner el máximo a domicilio de todas las horas a ${v} pizzas?`)) return;
+            horasConDom.forEach(hora => { dato(hora).maxd = v; });
+            guardarContadores(true);
+            pintarContadores();
+        });
 
-                if (error) {
-                    alert("Error al desactivar las franjas.");
-                    return;
-                }
-                renderizarCuadricula();
-            });
-
-            dateInput.addEventListener('change', renderizarCuadricula);
-            renderizarCuadricula();
+        // ---------- SUPABASE ----------
+        async function cargarDia() {
+            const fecha = dateInput.value;
+            const { data, error } = await supabaseClient.from('horarios_bloqueados').select('*').eq('fecha', fecha);
+            if (error) { console.error('Error al cargar horarios:', error); return false; }
+            abiertosRecoger = new Set((data || []).filter(b => b.tipo === 'recoger').map(b => b.hora));
+            abiertosDomicilio = new Set((data || []).filter(b => b.tipo === 'domicilio').map(b => b.hora));
+            return true;
         }
 
-        // Ejecutar verificación al cargar la página
-        verificarAcceso();
-    </script>
+        function pintarTodo() {
+            pintarContadores();
+        }
+
+        async function refrescar() {
+            if (await cargarDia()) pintarTodo();
+        }
+
+        // Cierra la hora entera (recoger + domicilio). Se usa al llegar al máximo de pizzas.
+        // Cierra recoger de la hora H y el domicilio de la entrega H+30 (el que se apunta en esa tarjeta).
+        async function cerrarHoraDB(hora) {
+            const fecha = dateInput.value;
+            const consultas = [
+                supabaseClient.from('horarios_bloqueados')
+                    .delete().eq('fecha', fecha).eq('hora', hora).eq('tipo', 'recoger')
+            ];
+            if (tieneDom(hora)) {
+                consultas.push(
+                    supabaseClient.from('horarios_bloqueados')
+                        .delete().eq('fecha', fecha).eq('hora', sumarMinutos(hora, 30)).eq('tipo', 'domicilio')
+                );
+            }
+            const resultados = await Promise.all(consultas);
+            return resultados.find(r => r.error)?.error || null;
+        }
+
+        async function cerrarHora(hora) {
+            const error = await cerrarHoraDB(hora);
+            if (error) { console.error(error); alert('Error al cerrar la hora.'); }
+            refrescar();
+        }
+
+        // Cierra solo el domicilio de esa hora (si existe franja de domicilio). Se usa al llegar al tope de domicilio.
+        async function cerrarDomicilio(hora) {
+            if (!tieneDom(hora)) return;
+            const fecha = dateInput.value;
+            const { error } = await supabaseClient.from('horarios_bloqueados')
+                .delete().eq('fecha', fecha).eq('hora', sumarMinutos(hora, 30)).eq('tipo', 'domicilio');
+            if (error) { console.error(error); alert('Error al cerrar el domicilio.'); }
+            refrescar();
+        }
+
+        // Pulsar la hora: pone o quita la cruz del cuadro.
+        // Al ponerla se cierran recoger y domicilio. Al quitarla NO se reabre nada: los tachones horizontales se mantienen.
+        async function alternarCruz(hora) {
+            const d = dato(hora);
+            d.cruz = !d.cruz;
+            guardarContadores();
+            pintarTarjeta(hora);
+            if (d.cruz) await cerrarHora(hora);
+        }
+
+        // Pulsar el número central del contador de recoger: abre o cierra solo recoger de esa hora.
+        async function alternarRecoger(hora) {
+            const fecha = dateInput.value;
+            if (abiertosRecoger.has(hora)) {
+                abiertosRecoger.delete(hora);
+                pintarTarjeta(hora);
+                const { error } = await supabaseClient.from('horarios_bloqueados')
+                    .delete().eq('fecha', fecha).eq('hora', hora).eq('tipo', 'recoger');
+                if (error) { console.error(error); alert('Error al cerrar la hora.'); }
+            } else {
+                abiertosRecoger.add(hora);
+                pintarTarjeta(hora);
+                await supabaseClient.from('horarios_bloqueados')
+                    .delete().eq('fecha', fecha).eq('hora', hora).eq('tipo', 'recoger'); // evita duplicados
+                const { error } = await supabaseClient.from('horarios_bloqueados')
+                    .insert([{ fecha, hora, tipo: 'recoger' }]);
+                if (error) { console.error(error); alert('Error al abrir la hora.'); }
+            }
+            refrescar();
+        }
+
+        // Pulsar el número central del contador de domicilio: abre o cierra solo la entrega de H+30.
+        async function alternarDomicilioHora(hora) {
+            if (!tieneDom(hora)) return;
+            const fecha = dateInput.value;
+            const horaEntrega = sumarMinutos(hora, 30);
+            if (abiertosDomicilio.has(horaEntrega)) {
+                abiertosDomicilio.delete(horaEntrega);
+                pintarTarjeta(hora);
+                const { error } = await supabaseClient.from('horarios_bloqueados')
+                    .delete().eq('fecha', fecha).eq('hora', horaEntrega).eq('tipo', 'domicilio');
+                if (error) { console.error(error); alert('Error al cerrar el domicilio.'); }
+            } else {
+                abiertosDomicilio.add(horaEntrega);
+                pintarTarjeta(hora);
+                await supabaseClient.from('horarios_bloqueados')
+                    .delete().eq('fecha', fecha).eq('hora', horaEntrega).eq('tipo', 'domicilio'); // evita duplicados
+                const { error } = await supabaseClient.from('horarios_bloqueados')
+                    .insert([{ fecha, hora: horaEntrega, tipo: 'domicilio' }]);
+                if (error) { console.error(error); alert('Error al abrir el domicilio.'); }
+            }
+            refrescar();
+        }
+
+        document.getElementById('btnActivarTodo').addEventListener('click', async () => {
+            const fecha = dateInput.value;
+            if (!confirm(`¿Abrir todas las franjas (recoger y domicilio) del día ${fecha}?`)) return;
+            const registros = [
+                ...franjasRecoger.map(hora => ({ fecha, tipo: 'recoger', hora })),
+                ...franjasDomicilio.map(hora => ({ fecha, tipo: 'domicilio', hora }))
+            ];
+            await supabaseClient.from('horarios_bloqueados').delete().eq('fecha', fecha);
+            const { error } = await supabaseClient.from('horarios_bloqueados').insert(registros);
+            if (error) { alert('Error al abrir las franjas.'); }
+            else {
+                franjasRecoger.forEach(h => { dato(h).cruz = false; }); // día abierto: sin cruces
+                guardarContadores();
+            }
+            refrescar();
+        });
+
+        document.getElementById('btnDesactivarTodo').addEventListener('click', async () => {
+            const fecha = dateInput.value;
+            if (!confirm(`¿Cerrar todas las franjas (recoger y domicilio) del día ${fecha}?`)) return;
+            const { error } = await supabaseClient.from('horarios_bloqueados').delete().eq('fecha', fecha);
+            if (error) { alert('Error al cerrar las franjas.'); }
+            refrescar();
+        });
+
+        dateInput.addEventListener('change', () => {
+            cargarContadores();
+            pintarContadores();
+            cargarContadoresRemotos();
+            refrescar();
+        });
+
+        cargarContadores();
+        pintarContadores();
+        cargarContadoresRemotos();
+        refrescar();
+
+        // Refresco automático cada 5 s: recoge los pedidos de la web (contadores y horas cerradas).
+        // Se salta si acabas de pulsar algo, para no pisar un cambio que aún se está guardando.
+        setInterval(() => {
+            if (Date.now() - ultimaAccion < 4000 || operacionesEnCurso > 0) return;
+            cargarContadoresRemotos();
+            refrescar();
+        }, 5000);
+    }
+
+    verificarAcceso();
+</script>
 </body>
 </html>
