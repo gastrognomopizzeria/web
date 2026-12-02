@@ -7,7 +7,7 @@
     <style>
         :root { --burgundy:#590404; --cream:#EFD9C7; --green:#2ecc71; --red:#e74c3c; --gray:#706461; }
         * { box-sizing:border-box; }
-        body { font-family:'Montserrat',sans-serif; background:#f4f6f8; color:#171111; padding:12px; margin:0; }
+        body { font-family:'Montserrat',sans-serif; background:#f4f6f8; color:#171111; padding:12px; padding-top:42px; margin:0; }
         h1 { color:var(--burgundy); font-size:20px; margin:0 0 8px; text-align:center; }
         input[type="date"] { padding:8px 10px; font-size:15px; border-radius:8px; border:1px solid #ccc; font-family:inherit; width:100%; }
         .date-selector { margin-bottom:8px; }
@@ -52,7 +52,7 @@
         .contador.completo { border-color:var(--red); background:#fdecea; }
         .c-hora { text-align:center; font-size:26px; font-weight:800; color:var(--burgundy); cursor:pointer; padding:2px 0; touch-action:manipulation; }
         .contador.cerrada { background:#c9c1be; border-color:#6b5f5c; }
-        .contador.cerrada > * { opacity:.45; }
+        .contador.cerrada > *:not(.c-singuardar) { opacity:.45; }
         .contador.cerrada .c-hora { text-decoration:line-through; text-decoration-thickness:3px; }
         .contador.cerrada::after { content:''; position:absolute; inset:0; border-radius:10px; pointer-events:none;
             background:
@@ -60,11 +60,30 @@
               linear-gradient(to bottom right, transparent calc(50% - 2px), var(--burgundy) calc(50% - 2px), var(--burgundy) calc(50% + 2px), transparent calc(50% + 2px)); }
 
         .c-fila { position:relative; display:flex; flex-direction:column; gap:1px; }
-        .c-fila.linea-cerrada > * { opacity:.4; }
+        .c-fila.linea-cerrada > *:not(.c-aviso) { opacity:.4; }
         .c-fila.linea-cerrada::after { content:''; position:absolute; left:-3px; right:-3px; top:60%; border-top:4px solid var(--burgundy); border-radius:2px; pointer-events:none; }
         .hueco { display:flex; flex-direction:column; justify-content:center; gap:8px; padding:4px; min-width:0; }
         .hueco h1 { margin:0; font-size:20px; }
         .hueco .date-selector { margin:0; }
+
+        /* Barra de conexión (fija arriba) */
+        .barra-conexion { position:fixed; top:0; left:0; right:0; height:30px; display:flex; align-items:center; justify-content:center; z-index:100; font-size:12px; font-weight:600; background:#e8f5ec; color:#1e6b3a; border-bottom:1px solid #bfe3cb; }
+        .barra-conexion::before { content:''; width:9px; height:9px; border-radius:50%; background:#2ecc71; margin-right:8px; flex-shrink:0; }
+        .barra-conexion.caida { background:#d32f2f; color:#fff; font-size:15px; font-weight:800; border-bottom:none; animation:parpadeoCaida 1s infinite; }
+        .barra-conexion.caida::before { background:#fff; }
+        @keyframes parpadeoCaida { 50% { background:#9e1c1c; } }
+
+        /* Tarjeta cuyo último cambio no llegó a guardarse */
+        .contador.sin-guardar { outline:4px solid #d32f2f; outline-offset:-2px; }
+        .c-singuardar { position:absolute; top:-9px; left:50%; transform:translateX(-50%); z-index:4; padding:2px 10px; border:none; border-radius:999px; background:#d32f2f; color:#fff; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap; touch-action:manipulation; }
+
+        /* Aviso de pedido web: el cuadro parpadea en amarillo unos segundos y la línea afectada muestra +N */
+        @keyframes avisoWeb {
+            0%, 100% { background:#fff3b0; box-shadow:0 0 0 3px #f5b800; }
+            50%      { background:#ffd84d; box-shadow:0 0 0 6px #f5b800; }
+        }
+        .contador.aviso-web { animation:avisoWeb 1.2s ease-in-out 6; }
+        .c-aviso { position:absolute; top:-2px; right:2px; padding:1px 8px; border-radius:999px; background:#f5b800; color:#3a2a00; font-size:12px; font-weight:800; pointer-events:none; z-index:2; }
         .c-cap { font-size:9px; font-weight:700; letter-spacing:.6px; color:#a79c99; text-transform:uppercase; text-align:center; }
         .c-main { display:flex; align-items:center; justify-content:space-between; gap:2px; padding:0 6px; }
         .c-btn { width:48px; height:46px; font-size:28px; line-height:1; font-weight:bold; border:none; border-radius:12px; color:white; cursor:pointer; touch-action:manipulation; }
@@ -86,7 +105,7 @@
 
         /* Tablet apaisada: controles a la izquierda, contadores a la derecha */
         @media (min-width:800px) and (orientation:landscape) {
-            body { padding:8px; height:100vh; overflow:hidden; }
+            body { padding:8px; padding-top:38px; height:100vh; overflow:hidden; }
             #panelContenido { height:100%; }
             .layout { grid-template-columns:minmax(0,1fr); height:100%; gap:10px; }
             .panel-izq, .panel-der { overflow-y:auto; min-height:0; }
@@ -99,6 +118,7 @@
 <body>
 
 <div id="panelContenido">
+  <div id="barraConexion" class="barra-conexion">Conectando…</div>
   <div class="layout">
 
     <!-- Controles del día: se colocan por JS en los huecos de las 19:00 (fecha) y 19:15 (abrir/cerrar todo) -->
@@ -163,7 +183,56 @@
     function iniciarPanel() {
         const SUPABASE_URL = 'https://refrscscreylowmocfcx.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_XiXjP4gjaQUXf84U6-5QZw_Dw-YhdSu';
-        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // ---------- ESTADO DE CONEXIÓN ----------
+        // Todas las peticiones a Supabase pasan por aquí: si una falla (o el servidor responde con error 5xx),
+        // la barra de arriba se pone en rojo; en cuanto una funciona, vuelve a verde.
+        const barraConexion = document.getElementById('barraConexion');
+        let ultimoExito = Date.now();
+        let fallosSeguidos = 0;
+
+        function textoTiempo(ms) {
+            const seg = Math.max(0, Math.round(ms / 1000));
+            return seg < 60 ? `${seg} s` : `${Math.floor(seg / 60)} min`;
+        }
+        function pintarConexion() {
+            const sinRed = !navigator.onLine;
+            const sinRespuesta = Date.now() - ultimoExito > 20000;
+            const caida = sinRed || fallosSeguidos >= 1 || sinRespuesta;
+            const hace = textoTiempo(Date.now() - ultimoExito);
+            barraConexion.classList.toggle('caida', caida);
+            barraConexion.textContent = caida
+                ? `⚠ SIN CONEXIÓN · los cambios NO se están guardando (última conexión hace ${hace})`
+                : `Conectado · actualizado hace ${hace}`;
+        }
+        function registrarResultado(ok) {
+            if (ok) { ultimoExito = Date.now(); fallosSeguidos = 0; }
+            else fallosSeguidos++;
+            pintarConexion();
+        }
+        const fetchConEstado = async (...args) => {
+            try {
+                const respuesta = await fetch(...args);
+                registrarResultado(respuesta.status < 500);
+                return respuesta;
+            } catch (e) {
+                registrarResultado(false);
+                throw e;
+            }
+        };
+
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            global: { fetch: fetchConEstado }
+        });
+
+        setInterval(pintarConexion, 1000);
+        window.addEventListener('offline', pintarConexion);
+        window.addEventListener('online', () => {
+            pintarConexion();
+            cargarContadoresRemotos(); // al volver la red, se vuelve a leer el estado real
+            refrescar();
+        });
+        pintarConexion();
 
         const dateInput = document.getElementById('selectDate');
         const hoy = new Date();
@@ -237,7 +306,7 @@
             operacionesEnCurso++;
             const { error } = await supabaseClient.from('contadores_horas').upsert(filas, { onConflict: 'fecha,hora' });
             operacionesEnCurso--;
-            if (error) console.error('Error al sincronizar máximos:', error);
+            if (error) { console.error('Error al sincronizar máximos:', error); filas.forEach(f => marcarSinGuardar(f.hora)); }
         }
 
         // Sube filas completas (solo para horas con datos locales que aún no existen en Supabase)
@@ -259,7 +328,7 @@
                 p_fecha: fecha, p_hora: hora, p_campo: campo, p_delta: delta
             });
             operacionesEnCurso--;
-            if (error) { console.error('Error al ajustar contador:', error); return; }
+            if (error) { console.error('Error al ajustar contador:', error); marcarSinGuardar(hora); return; }
             if (data && fecha === dateInput.value) {
                 const d = dato(hora);
                 d.n = data.pizzas;
@@ -274,21 +343,25 @@
             const { error } = await supabaseClient.from('contadores_horas')
                 .update({ pizzas: 0, pizzas_dom: 0 }).eq('fecha', dateInput.value);
             operacionesEnCurso--;
-            if (error) console.error('Error al reiniciar contadores:', error);
+            if (error) { console.error('Error al reiniciar contadores:', error); alert('No se pudieron reiniciar los contadores en el servidor. Revisa la conexión.'); }
         }
 
         // Lee de Supabase los contadores del día (incluye lo que han sumado los pedidos de la web)
-        async function cargarContadoresRemotos() {
+        async function cargarContadoresRemotos(avisar = false) {
             if (operacionesEnCurso > 0) return;
             const fecha = dateInput.value;
             const { data, error } = await supabaseClient.from('contadores_horas').select('*').eq('fecha', fecha);
             if (error) { console.error('Error al leer contadores:', error); return; }
             if (fecha !== dateInput.value || operacionesEnCurso > 0) return; // cambió mientras se leía
             const remotas = new Set();
+            const avisos = []; // horas en las que ha subido un contador desde fuera del panel (pedido web)
             (data || []).forEach(r => {
                 if (!franjasRecoger.includes(r.hora)) return;
                 const d = dato(r.hora);
                 const totalAntes = d.n + d.nd;
+                const subeRec = r.pizzas - d.n;
+                const subeDom = (r.pizzas_dom ?? 0) - d.nd;
+                if (avisar && (subeRec > 0 || subeDom > 0)) avisos.push({ hora: r.hora, subeRec, subeDom });
                 d.n = r.pizzas;
                 d.nd = r.pizzas_dom ?? 0;
                 d.max = r.maximo;
@@ -304,6 +377,49 @@
             if (pendientes.length) subirFilasCompletas(pendientes);
             guardarContadores();
             pintarContadores();
+            avisos.forEach(a => avisarPedidoWeb(a.hora, a.subeRec, a.subeDom));
+        }
+
+        // Marca la tarjeta cuyo último cambio no llegó a Supabase. Se quita tocando la etiqueta roja.
+        function marcarSinGuardar(hora) {
+            const el = tarjetas[hora];
+            if (!el) return;
+            el.classList.add('sin-guardar');
+            if (el.querySelector('.c-singuardar')) return;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'c-singuardar';
+            b.textContent = '⚠ NO GUARDADO ✕';
+            b.title = 'El último cambio no se guardó. Toca para quitar este aviso.';
+            b.addEventListener('click', () => { el.classList.remove('sin-guardar'); b.remove(); });
+            el.appendChild(b);
+        }
+
+        // Resalta la tarjeta (amarillo parpadeante) y marca +N en la línea que ha subido
+        function avisarPedidoWeb(hora, subeRec, subeDom) {
+            const el = tarjetas[hora];
+            if (!el) return;
+            el.classList.remove('aviso-web');
+            void el.offsetWidth; // reinicia la animación si llega otro pedido seguido
+            el.classList.add('aviso-web');
+            [['.fila-rec', subeRec], ['.fila-dom', subeDom]].forEach(([sel, sube]) => {
+                const fila = el.querySelector(sel);
+                if (!fila || sube <= 0) return;
+                let marca = fila.querySelector('.c-aviso');
+                if (!marca) {
+                    marca = document.createElement('span');
+                    marca.className = 'c-aviso';
+                    fila.appendChild(marca);
+                }
+                const total = (parseInt(marca.dataset.n || '0', 10)) + sube;
+                marca.dataset.n = total;
+                marca.textContent = `+${total}`;
+            });
+            clearTimeout(el._avisoTimer);
+            el._avisoTimer = setTimeout(() => {
+                el.classList.remove('aviso-web');
+                el.querySelectorAll('.c-aviso').forEach(m => m.remove());
+            }, 8000);
         }
 
         function pintarTarjeta(hora) {
@@ -558,7 +674,7 @@
 
         async function cerrarHora(hora) {
             const error = await cerrarHoraDB(hora);
-            if (error) { console.error(error); alert('Error al cerrar la hora.'); }
+            if (error) { console.error(error); marcarSinGuardar(hora); }
             refrescar();
         }
 
@@ -568,7 +684,7 @@
             const fecha = dateInput.value;
             const { error } = await supabaseClient.from('horarios_bloqueados')
                 .delete().eq('fecha', fecha).eq('hora', sumarMinutos(hora, 30)).eq('tipo', 'domicilio');
-            if (error) { console.error(error); alert('Error al cerrar el domicilio.'); }
+            if (error) { console.error(error); marcarSinGuardar(hora); }
             refrescar();
         }
 
@@ -590,7 +706,12 @@
                 pintarTarjeta(hora);
                 const { error } = await supabaseClient.from('horarios_bloqueados')
                     .delete().eq('fecha', fecha).eq('hora', hora).eq('tipo', 'recoger');
-                if (error) { console.error(error); alert('Error al cerrar la hora.'); }
+                if (error) {
+                    console.error(error);
+                    abiertosRecoger.add(hora);       // no se cerró de verdad: se deshace el cambio en pantalla
+                    pintarTarjeta(hora);
+                    marcarSinGuardar(hora);
+                }
             } else {
                 abiertosRecoger.add(hora);
                 pintarTarjeta(hora);
@@ -598,7 +719,12 @@
                     .delete().eq('fecha', fecha).eq('hora', hora).eq('tipo', 'recoger'); // evita duplicados
                 const { error } = await supabaseClient.from('horarios_bloqueados')
                     .insert([{ fecha, hora, tipo: 'recoger' }]);
-                if (error) { console.error(error); alert('Error al abrir la hora.'); }
+                if (error) {
+                    console.error(error);
+                    abiertosRecoger.delete(hora);    // no se abrió de verdad: se deshace el cambio en pantalla
+                    pintarTarjeta(hora);
+                    marcarSinGuardar(hora);
+                }
             }
             refrescar();
         }
@@ -613,7 +739,12 @@
                 pintarTarjeta(hora);
                 const { error } = await supabaseClient.from('horarios_bloqueados')
                     .delete().eq('fecha', fecha).eq('hora', horaEntrega).eq('tipo', 'domicilio');
-                if (error) { console.error(error); alert('Error al cerrar el domicilio.'); }
+                if (error) {
+                    console.error(error);
+                    abiertosDomicilio.add(horaEntrega);
+                    pintarTarjeta(hora);
+                    marcarSinGuardar(hora);
+                }
             } else {
                 abiertosDomicilio.add(horaEntrega);
                 pintarTarjeta(hora);
@@ -621,7 +752,12 @@
                     .delete().eq('fecha', fecha).eq('hora', horaEntrega).eq('tipo', 'domicilio'); // evita duplicados
                 const { error } = await supabaseClient.from('horarios_bloqueados')
                     .insert([{ fecha, hora: horaEntrega, tipo: 'domicilio' }]);
-                if (error) { console.error(error); alert('Error al abrir el domicilio.'); }
+                if (error) {
+                    console.error(error);
+                    abiertosDomicilio.delete(horaEntrega);
+                    pintarTarjeta(hora);
+                    marcarSinGuardar(hora);
+                }
             }
             refrescar();
         }
@@ -667,7 +803,7 @@
         // Se salta si acabas de pulsar algo, para no pisar un cambio que aún se está guardando.
         setInterval(() => {
             if (Date.now() - ultimaAccion < 4000 || operacionesEnCurso > 0) return;
-            cargarContadoresRemotos();
+            cargarContadoresRemotos(true); // true = avisar si ha entrado un pedido
             refrescar();
         }, 5000);
     }
