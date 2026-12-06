@@ -73,6 +73,16 @@
         .barra-conexion.caida::before { background:#fff; }
         @keyframes parpadeoCaida { 50% { background:#9e1c1c; } }
 
+        /* Pulsación larga para cerrar: el elemento se va rellenando mientras se mantiene pulsado (700 ms, igual que en el JS) */
+        .c-hora, .c-num { -webkit-touch-callout:none; }
+        .c-hora.pulsando, .c-num.pulsando { border-radius:10px; animation:llenarPulsacion 700ms linear forwards; }
+        @keyframes llenarPulsacion {
+            from { box-shadow:inset 0 0 0 0 rgba(89,4,4,0); }
+            to   { box-shadow:inset 0 0 0 60px rgba(89,4,4,.3); }
+        }
+        .pista-larga { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:200; padding:10px 18px; border-radius:999px; background:rgba(40,20,20,.92); color:#fff; font-size:14px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .2s; }
+        .pista-larga.visible { opacity:1; }
+
         /* Tarjeta cuyo último cambio no llegó a guardarse */
         .contador.sin-guardar { outline:4px solid #d32f2f; outline-offset:-2px; }
         .c-singuardar { position:absolute; top:-9px; left:50%; transform:translateX(-50%); z-index:4; padding:2px 10px; border:none; border-radius:999px; background:#d32f2f; color:#fff; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap; touch-action:manipulation; }
@@ -82,9 +92,10 @@
             0%, 100% { background:#fff3b0; box-shadow:0 0 0 3px #f5b800; }
             50%      { background:#ffd84d; box-shadow:0 0 0 6px #f5b800; }
         }
-        .contador.aviso-web { animation:avisoWeb 1.2s ease-in-out 6; }
-        .c-aviso { position:absolute; top:-2px; right:2px; padding:1px 8px; border-radius:999px; background:#f5b800; color:#3a2a00; font-size:12px; font-weight:800; pointer-events:none; z-index:2; }
+        .contador.aviso-web { animation:avisoWeb 1.2s ease-in-out 4 forwards; } /* parpadea unas veces y se queda en amarillo hasta tocar el fondo */
+        .c-aviso { position:absolute; top:-9px; right:0; padding:1px 7px; border-radius:999px; background:#f5b800; color:#3a2a00; font-size:12px; font-weight:800; pointer-events:none; z-index:2; }
         .c-cap { font-size:9px; font-weight:700; letter-spacing:.6px; color:#a79c99; text-transform:uppercase; text-align:center; }
+        .c-cap-dom { font-size:12px; letter-spacing:.2px; font-weight:800; color:#a0501c; }
         .c-main { display:flex; align-items:center; justify-content:space-between; gap:2px; padding:0 6px; }
         .c-btn { width:48px; height:46px; font-size:28px; line-height:1; font-weight:bold; border:none; border-radius:12px; color:white; cursor:pointer; touch-action:manipulation; }
         .c-btn:active { transform:scale(.94); }
@@ -141,8 +152,9 @@
         <div class="column">
             <h2>🍕 Contador de pizzas</h2>
             <p class="tally-hint">
-                Pulsa la hora para tachar el cuadro y cerrar recoger y domicilio; al volver a pulsarla solo se quita la cruz.<br>
-                Para abrir o cerrar cada línea, pulsa el número central de su contador.<br>
+                Mantén pulsada la hora para tachar el cuadro y cerrar recoger y domicilio; al volver a pulsarla solo se quita la cruz.<br>
+                Para cerrar una línea, mantén pulsado el número central de su contador; para abrirla basta un toque.<br>
+                Los avisos amarillos de pedidos web se quitan tocando el fondo.<br>
                 Cada hora tiene contador de recoger y, además, de domicilio: se apunta 30 min antes de la entrega (la entrega de las 20:00 va en la tarjeta de las 19:30).<br>
                 «máx» limita la suma de ambos · «dom» limita solo el de domicilio.
             </p>
@@ -273,6 +285,48 @@
         let ultimaAccion = 0;       // última pulsación (para no refrescar encima de un cambio recién hecho)
         document.addEventListener('pointerdown', () => { ultimaAccion = Date.now(); });
 
+        // Pulsación larga para CERRAR (abrir sigue siendo un toque normal).
+        // haceFaltaLarga(): true si la acción de ahora mismo cierra algo; accion(): lo que se ejecuta.
+        const TIEMPO_PULSACION_LARGA = 700; // ms (mantener igual que la animación llenarPulsacion del CSS)
+        let pistaTimer = null;
+        function mostrarPista(texto) {
+            let t = document.getElementById('pistaLarga');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'pistaLarga';
+                t.className = 'pista-larga';
+                document.body.appendChild(t);
+            }
+            t.textContent = texto;
+            t.classList.add('visible');
+            clearTimeout(pistaTimer);
+            pistaTimer = setTimeout(() => t.classList.remove('visible'), 1800);
+        }
+        function pulsacionLarga(el, haceFaltaLarga, accion, textoPista) {
+            let timer = null;
+            let disparado = false;
+            const cancelar = () => { clearTimeout(timer); timer = null; el.classList.remove('pulsando'); };
+
+            el.addEventListener('pointerdown', () => {
+                disparado = false;
+                if (!haceFaltaLarga()) return;   // abrir / quitar la cruz: basta un toque (se gestiona en 'click')
+                el.classList.add('pulsando');
+                timer = setTimeout(() => {
+                    timer = null;
+                    disparado = true;
+                    el.classList.remove('pulsando');
+                    accion();
+                }, TIEMPO_PULSACION_LARGA);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, cancelar));
+            el.addEventListener('click', () => {
+                if (disparado) { disparado = false; return; }  // ya se ejecutó con la pulsación larga
+                if (haceFaltaLarga()) { mostrarPista(textoPista); return; } // toque corto: solo avisa
+                accion();
+            });
+            el.addEventListener('contextmenu', e => e.preventDefault()); // evita el menú del móvil al mantener pulsado
+        }
+
         const tieneDom = h => horasConDom.includes(h);
         const claveStorage = () => `gastrognomo_contadores_${dateInput.value}`;
 
@@ -395,7 +449,7 @@
             el.appendChild(b);
         }
 
-        // Resalta la tarjeta (amarillo parpadeante) y marca +N en la línea que ha subido
+        // Resalta la tarjeta (amarillo) y marca +N en la línea que ha subido. Se mantiene hasta tocar el fondo.
         function avisarPedidoWeb(hora, subeRec, subeDom) {
             const el = tarjetas[hora];
             if (!el) return;
@@ -415,12 +469,20 @@
                 marca.dataset.n = total;
                 marca.textContent = `+${total}`;
             });
-            clearTimeout(el._avisoTimer);
-            el._avisoTimer = setTimeout(() => {
+        }
+
+        // Quita todos los avisos de pedido web (amarillo y +N)
+        function limpiarAvisosWeb() {
+            Object.values(tarjetas).forEach(el => {
                 el.classList.remove('aviso-web');
                 el.querySelectorAll('.c-aviso').forEach(m => m.remove());
-            }, 8000);
+            });
         }
+        // Un toque en el fondo (fuera de las tarjetas y de los botones) quita los avisos
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.contador, button, input, select, a, label')) return;
+            limpiarAvisosWeb();
+        });
 
         function pintarTarjeta(hora) {
             const d = dato(hora);
@@ -513,7 +575,7 @@
                 </div>
                 ${dom ? `
                 <div class="c-fila fila-dom">
-                    <div class="c-cap">Domicilio · ${sumarMinutos(hora, 30)}</div>
+                    <div class="c-cap c-cap-dom">Domicilio · ${sumarMinutos(hora, 30)}</div>
                     <div class="c-main">
                         <button type="button" class="c-btn c-menos dom-menos" aria-label="Quitar pizza a domicilio">−</button>
                         <span class="c-num dom-num">0</span>
@@ -527,9 +589,19 @@
             `;
             tarjetas[hora] = el;
 
-            el.querySelector('.c-hora').addEventListener('click', () => alternarCruz(hora));
-            el.querySelector('.rec-num').addEventListener('click', () => alternarRecoger(hora));
-            if (dom) el.querySelector('.dom-num').addEventListener('click', () => alternarDomicilioHora(hora));
+            // Cerrar = pulsación larga · abrir / quitar la cruz = toque normal
+            pulsacionLarga(el.querySelector('.c-hora'),
+                () => !dato(hora).cruz,
+                () => alternarCruz(hora),
+                'Mantén pulsada la hora para cerrarla');
+            pulsacionLarga(el.querySelector('.rec-num'),
+                () => abiertosRecoger.has(hora),
+                () => alternarRecoger(hora),
+                'Mantén pulsado para cerrar recoger');
+            if (dom) pulsacionLarga(el.querySelector('.dom-num'),
+                () => abiertosDomicilio.has(sumarMinutos(hora, 30)),
+                () => alternarDomicilioHora(hora),
+                'Mantén pulsado para cerrar domicilio');
 
             // --- Recoger ---
             el.querySelector('.rec-menos').addEventListener('click', () => {
